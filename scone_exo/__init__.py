@@ -8,6 +8,7 @@ Build the model with:  python scripts/exo_build_model.py
 from gym.envs.registration import register
 
 from scone_exo.env import DEFAULT_MODEL, SconeExoGym  # noqa: F401
+from scone_exo.frozen_env import SconeExoFrozenGym  # noqa: F401
 
 
 def _patch_deprl_wrapper():
@@ -64,3 +65,5 @@ _KWARGS = {
              },
          }
 register(id="sconewalk_h2190_hipexo-v0", entry_point="scone_exo.env:SconeExoGym", kwargs=_KWARGS)
+# frozen walking policy drives the muscles; the agent controls only the exo from exo sensors
+register(id="sconewalk_h2190_hipexo_frozen-v0", entry_point="scone_exo.frozen_env:SconeExoFrozenGym", kwargs=_KWARGS)
