@@ -87,11 +87,12 @@ def main():
     u.set_output_dir(rel)
     # model files next to the .sto so SCONE Studio can play them (config.scone = the scaled model)
     import shutil
-    mdir = os.path.dirname(u.ref.model_file)
+    scone_file = getattr(u, "scone_file", u.ref.model_file)   # e.g. the subject model + exo
+    mdir = os.path.dirname(scone_file)
     for f in os.listdir(mdir):
         if f.endswith((".hfd", ".zml")):
             shutil.copy(os.path.join(mdir, f), out)
-    shutil.copy(u.ref.model_file, os.path.join(out, "config.scone"))
+    shutil.copy(scone_file, os.path.join(out, "config.scone"))
     np.random.seed(a.seed)
 
     dof_names = u.ref.dof_names

@@ -67,3 +67,20 @@ _KWARGS = {
 register(id="sconewalk_h2190_hipexo-v0", entry_point="scone_exo.env:SconeExoGym", kwargs=_KWARGS)
 # frozen walking policy drives the muscles; the agent controls only the exo from exo sensors
 register(id="sconewalk_h2190_hipexo_frozen-v0", entry_point="scone_exo.frozen_env:SconeExoFrozenGym", kwargs=_KWARGS)
+
+# gait imitation with the exo worn (scone_exo/mimic_env.py): H2190 scaled to AB07 + hip exo
+#   stage 1: exo unpowered, the policy learns kinematic + kinetic imitation (90 muscles)
+#   stage 2: stage-1 policy frozen on the muscles, the agent drives only the exo (effort + imitation)
+from scone_exo.mimic_env import SconeMimicExoFrozenGym, SconeMimicExoGym  # noqa: F401,E402
+from scone_mimic import _H2190_KWARGS as _MIMIC_KWARGS  # noqa: E402
+
+_MIMIC_EXO_KWARGS = dict(_MIMIC_KWARGS, reference="data/mimic/AB07/AB07_reference.npz",
+                         model_file="data/exo/H2190_AB07_hipexo/H2190_AB07_hipexo.scone", exo_lpf_tau=0.05)
+register(id="sconemimic_h2190_ab07_hipexo-v0", entry_point="scone_exo.mimic_env:SconeMimicExoGym",
+         kwargs=dict(_MIMIC_EXO_KWARGS, exo_mode="zero"))
+register(id="sconemimic_h2190_ab07_hipexo_joint-v0", entry_point="scone_exo.mimic_env:SconeMimicExoJointGym",
+         kwargs=dict(_MIMIC_EXO_KWARGS, exo_mode="policy"))
+register(id="sconemimic_h2190_ab07_hipexo_joint_off-v0", entry_point="scone_exo.mimic_env:SconeMimicExoJointGym",
+         kwargs=dict(_MIMIC_EXO_KWARGS, exo_mode="zero"))
+register(id="sconemimic_h2190_ab07_hipexo_frozen-v0", entry_point="scone_exo.mimic_env:SconeMimicExoFrozenGym",
+         kwargs=dict(_MIMIC_EXO_KWARGS, exo_mode="policy"))

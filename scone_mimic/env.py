@@ -70,6 +70,10 @@ DEFAULT_MIMIC_ARGS = dict(
     n_future=5,                     # reference frames in the observation
     init_pos_noise=0.02,            # rad / m, added to the reference start pose
     init_vel_noise=0.05,
+    # start every episode at pelvis x = z = 0 and shift the reference's horizontal root position by the
+    # same offset (tracking and observation unchanged). Needed for models with an exo: initialising
+    # its bodies far from the origin leaves the belt/cuffs loaded with kilonewtons (scone_exo/mimic_env.py)
+    rsi_zero_xz=False,
 )
 TORQUE_DOFS = ["hip_flexion", "hip_adduction", "hip_rotation", "knee_angle", "ankle_angle"]
 
@@ -124,11 +128,14 @@ class Reference:
 class SconeMimicGym(GaitGym):
     """Imitation environment (the class name must contain 'scone' so deprl uses its SconeWrapper)."""
 
-    def __init__(self, reference="data/mimic/AB07/AB07_reference.npz", *args, **kwargs):
+    def __init__(self, reference="data/mimic/AB07/AB07_reference.npz", *args, model_file=None, **kwargs):
+        """model_file: default = the scaled model named in the reference; give another model with the
+        same DoFs to track the same reference with it (e.g. the subject model + exo, scone_exo)."""
         for k, v in DEFAULT_MIMIC_ARGS.items():
             setattr(self, k, v)
         self.ref = Reference(reference)
-        super().__init__(self.ref.model_file, *args, **kwargs)
+        self.scone_file = resolve(model_file) if model_file else self.ref.model_file   # the model loaded
+        super().__init__(self.scone_file, *args, **kwargs)
         self.step_size = 0.025
         self._max_episode_steps = self.max_episode_steps
         model_dofs = [d.name() for d in self.model.dofs()]
@@ -139,6 +146,8 @@ class SconeMimicGym(GaitGym):
         self.pelvis = self.bodies["pelvis"]
         self.ee_bodies = [self.bodies[n] for n in self.ref.ee_names]
         self.i_root = [model_dofs.index(n) for n in ("pelvis_tx", "pelvis_ty", "pelvis_tz")]
+        self.i_xz = [model_dofs.index(n) for n in ("pelvis_tx", "pelvis_tz")]
+        self.root_offset = np.zeros(len(model_dofs))      # reference q - root_offset = target q
         self.i_track = [i for i, n in enumerate(model_dofs) if i not in self.i_root]
         self.i_torque = [i for i, n in enumerate(model_dofs) if n.rsplit("_", 1)[0] in TORQUE_DOFS]
         self.track_w = np.array([self.subtalar_weight if model_dofs[i].startswith("subtalar") else 1.0
@@ -155,6 +164,10 @@ class SconeMimicGym(GaitGym):
     # ------------------------------------------------------------------ helpers
     def apply_args(self):
         self._max_episode_steps = int(self.max_episode_steps)
+
+    def ref_q(self, i):
+        """Reference pose at frame i, in this episode's coordinates (see rsi_zero_xz)."""
+        return self.ref.q[i] - self.root_offset
 
     def _ref_index(self, t=None):
         t = self.model.time() if t is None else t
@@ -182,7 +195,10 @@ class SconeMimicGym(GaitGym):
         self.ref_start = np.random.randint(s0, latest + 1)
         self.ref_end = s0 + L
 
-        q = self.ref.q[self.ref_start] + np.random.normal(0, self.init_pos_noise, len(self.dofs))
+        self.root_offset = np.zeros(len(self.dofs))
+        if self.rsi_zero_xz:
+            self.root_offset[self.i_xz] = self.ref.q[self.ref_start, self.i_xz]
+        q = self.ref_q(self.ref_start) + np.random.normal(0, self.init_pos_noise, len(self.dofs))
         dq = self.ref.dq[self.ref_start] + np.random.normal(0, self.init_vel_noise, len(self.dofs))
         self.model.set_dof_positions(q)
         self.model.set_dof_velocities(dq)
@@ -202,11 +218,16 @@ class SconeMimicGym(GaitGym):
         q = self.model.dof_position_array()
         i0 = self._ref_index()
         step = int(round(self.step_size / self.ref.dt))
-        fut = [self.ref.q[min(i0 + (k + 1) * step, self.ref_end - 1)] - q for k in range(self.n_future)]
+        fut = [self.ref_q(min(i0 + (k + 1) * step, self.ref_end - 1)) - q for k in range(self.n_future)]
         t_left = 1.0 - self.steps / max(1, self.max_episode_steps)
         return np.concatenate([base, np.concatenate(fut), [t_left]]).astype(np.float32)
 
     # ------------------------------------------------------------------ reward
+    def _joint_moments(self):
+        """Joint moments compared with the reference (inverse-dynamics) moments: muscle moments.
+        Envs with other actuators (exo motors) add theirs, see scone_exo/mimic_env.py."""
+        return np.array([self.dofs[j].muscle_moment() for j in self.i_torque])
+
     def _update_rwd_dict(self):
         i = self._ref_index()
         R = self.ref
@@ -215,15 +236,15 @@ class SconeMimicGym(GaitGym):
         it = self.i_track
         e_pos = np.sum(self.track_w * (q[it] - R.q[i, it]) ** 2)
         e_vel = np.sum(self.track_w * (dq[it] - R.dq[i, it]) ** 2)
-        e_root = np.sum((q[self.i_root] - R.q[i, self.i_root]) ** 2)
+        e_root = np.sum((q[self.i_root] - self.ref_q(i)[self.i_root]) ** 2)
 
         p_pel = np.array(self.pelvis.pos().array())
-        p_pel_ref = R.q[i, self.i_root]
+        p_pel_ref = R.q[i, self.i_root]      # world (unshifted), like R.ee: only the difference is used
         ee = np.array([b.pos().array() for b in self.ee_bodies]) - p_pel
         ee_ref = R.ee[i] - p_pel_ref
         e_ee = np.sum((ee - ee_ref) ** 2)
 
-        tau = np.array([self.dofs[j].muscle_moment() for j in self.i_torque])
+        tau = self._joint_moments()
         e_tau_j = ((tau - R.tau[i, self.i_torque]) / self.mass) ** 2
         if self.torque_mode == "per_joint":
             s_torque = np.mean(np.exp(-self.k_torque * e_tau_j))
@@ -295,12 +316,12 @@ class SconeMimicGym(GaitGym):
         """Per-step diagnostics for evaluation scripts (degrees, N.m/kg, body weights)."""
         i = self._ref_index()
         q = self.model.dof_position_array()
-        tau = np.array([self.dofs[j].muscle_moment() for j in self.i_torque])
+        tau = self._joint_moments()
         grf = np.array([lg.contact_force().array() for lg in self.feet_legs])
         cop = np.full((2, 2), np.nan)          # horizontal COP error per foot (m), NaN = not both loaded
         for f, (_, _, d) in enumerate(self.cop_errors(i, grf)):
             if d is not None:
                 cop[f] = d
-        return dict(i=i, q=q.copy(), q_ref=self.ref.q[i].copy(), cop_err=cop,
+        return dict(i=i, q=q.copy(), q_ref=self.ref_q(i).copy(), cop_err=cop,
                     tau=tau / self.mass, tau_ref=self.ref.tau[i, self.i_torque] / self.mass,
                     grf=grf / self.weight, grf_ref=self.ref.grf[i] / self.weight)
