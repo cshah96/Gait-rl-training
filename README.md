@@ -9,6 +9,7 @@ It contains two training pipelines on the same simulator:
 | **PPO** (default) | Proximal Policy Optimization, ~300 readable lines in `scone_ppo/` (formerly the `gait-training` repo) | The 2-D H0918 model (`sconewalk_h0918-v1`): fast, simple, proven | ✅ **walks**: a stable gait in under an hour (see `docs/VERIFICATION.md`) |
 | **DEP-RL** | MPO + DEP exploration (`third_party/depRL`, the method used by the sconegym authors) | Harder models: 3-D H1622 / H2190 (22–90 muscles), running, delayed sensors | ✅ **H2190 (90 muscles) walks** after 1e8 steps (~16 h, `docs/VERIFICATION.md` §7) |
 | **Gait imitation** | DEP-RL + tracking reward (`scone_mimic/`) | Make H2190, scaled to a real person, reproduce that person's measured kinematics + kinetics (Camargo / AddBiomechanics data) | ✅ AB07: 1e8-step run + kinetic fine-tune done (walks 7.5 s, tracks joint angles, moments, GRF, centre of pressure). **Guide: [`docs/IMITATION_TRAINING.md`](docs/IMITATION_TRAINING.md)** |
+| **Hip exoskeleton** | H2190 + hip exo (URDF converted to Hyfydy), compliant belt/cuff interfaces, torque-controlled motors (`scone_exo/`) | Learn hip-exo assistance in simulation that reduces muscle activation | 🏃 environment + demo working; 100M-step exo training (from the walking policy, effort reward) started 2026-11-25. **Guide: [`docs/EXO_ENVIRONMENT.md`](docs/EXO_ENVIRONMENT.md)** |
 
 > **New machine?** Start with [`SETUP.md`](SETUP.md): prerequisites, clone, install, data preparation.
 

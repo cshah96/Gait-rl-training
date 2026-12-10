@@ -99,7 +99,15 @@ comes from an external dataset. Regenerate them:
    python scripts/mimic_evaluate.py --experiment sconemimic_h2190_ab07 -n 5
    ```
 
-## 6. What is not in git
+## 6. Hip exoskeleton environment
+
+```bash
+./scripts/exo_quickstart.sh     # builds data/exo/H2190_hipexo from scone_exo/assets/hip_exo.urdf + runs a demo
+```
+
+Details: [docs/EXO_ENVIRONMENT.md](docs/EXO_ENVIRONMENT.md).
+
+## 7. What is not in git
 
 | Path | Why | How to get it back |
 |---|---|---|
@@ -110,7 +118,7 @@ comes from an external dataset. Regenerate them:
 | `configs/.resolved/` | generated config copies | created at training time |
 | `*.pdf`, `*.png`, `*.pt`, `*.sto`, `*.npz`, `*.b3d`, `.b3d` inspection dumps | binaries / generated files, keeps the repo light | regenerate with the scripts (e.g. `data_inspect_b3d.py`, `*_plot.py`) |
 
-## 7. Troubleshooting
+## 8. Troubleshooting
 
 - **`ModuleNotFoundError: deprl`**: the venv is not active. Run `source env.sh`, or call
   `.venv/bin/python` directly.
