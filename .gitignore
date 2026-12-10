@@ -30,3 +30,6 @@ docs/camargo_walking_stats.txt
 docs/camargo_*.txt
 # subject data (scaled models, references) - rebuild with scripts/mimic_prepare_subject.sh
 data/
+# IHMC Link exo: original CAD meshes (77 MB, copied from ihmc-augmentative-exoskeletons) and generated models
+link/meshes/
+link/model/

@@ -1,0 +1,254 @@
+<?xml version = "1.0" ?>
+<robot name="LinkV1-H" xmlns:xacro="http://www.ros.org/wiki/xacro">
+<joint name="r_hip_x" type="revolute">
+    <origin rpy="0 0 0" xyz="-0.012 -0.090 0.000" />
+    <axis xyz="1 0 0" />
+    <parent link="c_hip_f" />
+    <child link="r_hip_x" />
+    <limit effort="500" lower="-0.872265" upper="0.523599" velocity = "100" />
+    <dynamics damping="0.05" friction="0.0"/>
+</joint>
+<joint name="r_hip_y" type="revolute">
+    <origin rpy="0 0 0" xyz="0.158 -0.150 0.000" />
+    <axis xyz="0 1 0" />
+    <parent link="r_hip_x" />
+    <child link="r_hip_y" />
+    <limit effort="500" lower="-2.0944" upper="0.261799" velocity = "100" />
+    <dynamics damping="0.05" friction="0.0"/>
+</joint>
+<joint name="r_thigh_f" type="fixed">
+	<parent link="r_hip_y"/>
+	<child link="r_thigh_f"/>
+    <limit effort="500" lower="-0.110000" upper="0" velocity = "100" />
+	<origin rpy="0 0 0" xyz="0.000 -0.026 -0.126" />
+</joint>
+<joint name="r_thigh_f_bottom" type="fixed">
+	<parent link="r_thigh_f"/>
+	<child link="r_thigh_f_bottom"/>
+    <limit effort="500" lower="-0.110000" upper="0" velocity = "100" />
+	<origin rpy="0 0 0" xyz="0.000 0.000 -0.149" />
+</joint>
+<joint name="l_hip_x" type="revolute">
+    <origin rpy="0 0 0" xyz="-0.012 0.090 0.000" />
+    <axis xyz="1 0 0" />
+    <parent link="c_hip_f" />
+    <child link="l_hip_x" />
+    <limit effort="500" lower="-0.872265" upper="0.523599" velocity = "100" />
+    <dynamics damping="0.05" friction="0.0"/>
+</joint>
+<joint name="l_hip_y" type="revolute">
+    <origin rpy="0 0 0" xyz="0.158 0.150 0.000" />
+    <axis xyz="0 1 0" />
+    <parent link="l_hip_x" />
+    <child link="l_hip_y" />
+    <limit effort="500" lower="-2.0944" upper="0.261799" velocity = "100" />
+    <dynamics damping="0.05" friction="0.0"/>
+</joint>
+<joint name="l_thigh_f" type="fixed">
+	<parent link="l_hip_y"/>
+	<child link="l_thigh_f"/>
+    <limit effort="500" lower="-0.110000" upper="0" velocity = "100" />
+	<origin rpy="0 0 0" xyz="0.000 0.026 -0.126" />
+</joint>
+<joint name="l_thigh_f_bottom" type="fixed">
+	<parent link="l_thigh_f"/>
+	<child link="l_thigh_f_bottom"/>
+    <limit effort="500" lower="-0.110000" upper="0" velocity = "100" />
+	<origin rpy="0 0 0" xyz="0.000 0.000 -0.149" />
+</joint>
+<link name="c_hip_f">
+  <inertial>
+    <mass value="6.88901171"/>
+    <origin rpy="0 0 0" xyz="-0.02732344 -0.00001577 0.08629731"/>
+    <inertia ixx="0.13219758" ixy="0.00001901" ixz="0.00274054" iyy="0.07755548" iyz="0.00008741" izz="0.07209944" />
+  </inertial>
+  <visual>
+    <geometry>
+      <mesh filename="package://link_description/meshes/common/c_hip_f.obj"/>
+    </geometry>
+    <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+  </visual>
+</link>
+<link name="r_hip_x">
+  <inertial>
+    <mass value="0.99350201"/>
+    <origin rpy="0 0 0" xyz="0.0381896 -0.09985764 0.00000476"/>
+    <inertia ixx="0.00697111" ixy="0.00180214" ixz="-7.704E-08" iyy="0.0028332" iyz="2.890E-09" izz="0.00908255" />
+  </inertial>
+  <visual>
+    <geometry>
+      <mesh filename="package://link_description/meshes/common/r_hip_x.obj"/>
+    </geometry>
+    <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+  </visual>
+</link>
+<link name="r_hip_y">
+  <inertial>
+    <mass value="1.52098496"/>
+    <origin rpy="0 0 0" xyz="-0.0010985 -0.022977 -0.02912604"/>
+    <inertia ixx="0.00503083" ixy="0.00016296" ixz="-0.00017784" iyy="0.00549841" iyz="0.00031956" izz="0.00158719" />
+  </inertial>
+  <visual>
+    <geometry>
+      <mesh filename="package://link_description/meshes/common/r_hip_y.obj"/>
+    </geometry>
+    <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+  </visual>
+</link>
+<link name="r_thigh_f">
+  <inertial>
+    <mass value="0.21128658"/>
+    <origin rpy="0 0 0" xyz="-0.00053517 0.00032071 -0.07343645"/>
+    <inertia ixx="0.00054973" ixy="2.594E-7" ixz="0.00000152" iyy="0.00058959" iyz="-6.984E-7" izz="0.0000782" />
+  </inertial>
+  <visual>
+    <geometry>
+      <mesh filename="package://link_description/meshes/sizeJared/r_thigh_f.obj"/>
+    </geometry>
+    <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+  </visual>
+</link>
+<link name="r_thigh_f_bottom">
+  <inertial>
+    <mass value="0.38291269"/>
+    <origin rpy="0 0 0" xyz="0.00745852 0.01900461 -0.01503246"/>
+    <inertia ixx="0.00067904" ixy="-0.00016097" ixz="0.00002704" iyy="0.00066338" iyz="0.00010014" izz="0.00060545" />
+  </inertial>
+  <visual>
+    <geometry>
+      <mesh filename="package://link_description/meshes/common/r_thigh_f_bottom.obj"/>
+    </geometry>
+    <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+  </visual>
+</link>
+<link name="l_hip_x">
+  <inertial>
+    <mass value="0.99401569"/>
+    <origin rpy="0 0 0" xyz="0.03816952 0.09980134 0.0000035"/>
+    <inertia ixx="0.00697839" ixy="-0.00180427" ixz="-2.532E-08" iyy="0.00283452" iyz="6.804E-08" izz="0.00909002" />
+  </inertial>
+  <visual>
+    <geometry>
+      <mesh filename="package://link_description/meshes/common/l_hip_x.obj"/>
+    </geometry>
+    <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+  </visual>
+</link>
+<link name="l_hip_y">
+  <inertial>
+    <mass value="1.52010617"/>
+    <origin rpy="0 0 0" xyz="-0.00110999 0.02297637 -0.02912756"/>
+    <inertia ixx="0.00502829" ixy="-0.00016339" ixz="-0.00017545" iyy="0.00549544" iyz="-0.00031932" izz="0.0015858" />
+  </inertial>
+  <visual>
+    <geometry>
+      <mesh filename="package://link_description/meshes/common/l_hip_y.obj"/>
+    </geometry>
+    <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+  </visual>
+</link>
+<link name="l_thigh_f">
+  <inertial>
+    <mass value="0.21128658"/>
+    <origin rpy="0 0 0" xyz="0.00053517 -0.00032071 -0.07343645"/>
+    <inertia ixx="0.00054973" ixy="2.594E-7" ixz="-0.00000152" iyy="0.00058959" iyz="6.984E-7" izz="0.0000782" />
+  </inertial>
+  <visual>
+    <geometry>
+      <mesh filename="package://link_description/meshes/sizeJared/l_thigh_f.obj"/>
+    </geometry>
+    <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+  </visual>
+</link>
+<link name="l_thigh_f_bottom">
+  <inertial>
+    <mass value="0.38291674"/>
+    <origin rpy="0 0 0" xyz="0.00745889 -0.0190046 -0.0150329"/>
+    <inertia ixx="0.00067905" ixy="0.00016096" ixz="0.00002703" iyy="0.00066338" iyz="-0.00010014" izz="0.00060545" />
+  </inertial>
+  <visual>
+    <geometry>
+      <mesh filename="package://link_description/meshes/common/l_thigh_f_bottom.obj"/>
+    </geometry>
+    <origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+  </visual>
+</link>
+<gazebo reference="c_hip_f">
+     <sensor name="c_hip_f_imu_sensor" type="imu">
+         <pose>-0.05896429 0.02085877 0.00729201 0.000 1.57 0.000</pose>
+         <always_on>1</always_on>
+         <update_rate>1000.0</update_rate>
+         <imu>
+             <noise>
+                 <type>gaussian</type>
+                 <rate>
+                     <mean>0.0</mean>
+                     <stddev>2e-4</stddev>
+                     <bias_mean>0.0000075</bias_mean>
+                     <bias_stddev>0.0000008</bias_stddev>
+                 </rate>
+                 <accel>
+                     <mean>0.0</mean>
+                     <stddev>1.7e-2</stddev>
+                     <bias_mean>0.1</bias_mean>
+                     <bias_stddev>0.01</bias_stddev>
+                 </accel>
+             </noise>
+         </imu>
+         <visualize>1</visualize>
+         <topic>imu_sensor</topic>
+     </sensor>
+</gazebo>
+<gazebo reference="r_thigh_f">
+     <sensor name="r_thigh_f_imu_sensor" type="imu">
+         <pose>0.00323464 0.00094955 -0.07651804 1.57 1.57 0.000</pose>
+         <always_on>1</always_on>
+         <update_rate>1000.0</update_rate>
+         <imu>
+             <noise>
+                 <type>gaussian</type>
+                 <rate>
+                     <mean>0.0</mean>
+                     <stddev>2e-4</stddev>
+                     <bias_mean>0.0000075</bias_mean>
+                     <bias_stddev>0.0000008</bias_stddev>
+                 </rate>
+                 <accel>
+                     <mean>0.0</mean>
+                     <stddev>1.7e-2</stddev>
+                     <bias_mean>0.1</bias_mean>
+                     <bias_stddev>0.01</bias_stddev>
+                 </accel>
+             </noise>
+         </imu>
+         <visualize>1</visualize>
+         <topic>imu_sensor</topic>
+     </sensor>
+</gazebo>
+<gazebo reference="l_thigh_f">
+     <sensor name="l_thigh_f_imu_sensor" type="imu">
+         <pose>-0.00323464 -0.00094955 -0.07651804 -1.57 1.57 0.000</pose>
+         <always_on>1</always_on>
+         <update_rate>1000.0</update_rate>
+         <imu>
+             <noise>
+                 <type>gaussian</type>
+                 <rate>
+                     <mean>0.0</mean>
+                     <stddev>2e-4</stddev>
+                     <bias_mean>0.0000075</bias_mean>
+                     <bias_stddev>0.0000008</bias_stddev>
+                 </rate>
+                 <accel>
+                     <mean>0.0</mean>
+                     <stddev>1.7e-2</stddev>
+                     <bias_mean>0.1</bias_mean>
+                     <bias_stddev>0.01</bias_stddev>
+                 </accel>
+             </noise>
+         </imu>
+         <visualize>1</visualize>
+         <topic>imu_sensor</topic>
+     </sensor>
+</gazebo>
+</robot>
