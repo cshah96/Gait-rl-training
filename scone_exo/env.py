@@ -124,14 +124,15 @@ class SconeExoGym(GaitGym):
         target = cmd * np.array([mo["max"] for mo in self.motors])
         alpha = 1.0 - np.exp(-self.step_size / self.exo_lpf_tau) if self.exo_lpf_tau > 0 else 1.0
         self.exo_tau = self.exo_tau + alpha * (target - self.exo_tau)
-        # rotor = exo thigh, stator reaction on the exo frame; both motors share the frame, so sum
-        reaction = {}
+        # rotor +t, stator -t. Sum per body: a link can be the rotor of one motor and the stator of the
+        # next (hip -> knee -> ankle chains), and set_external_moment overwrites
+        total = {}
         for mo, tau in zip(self.motors, self.exo_tau):
             t = tau * self._axis_world(mo)
-            mo["child"].set_external_moment(sconepy.Vec3(*t))
-            reaction[mo["reaction"].name()] = reaction.get(mo["reaction"].name(), 0) - t
-        for mo in self.motors:
-            mo["reaction"].set_external_moment(sconepy.Vec3(*reaction[mo["reaction"].name()]))
+            for b, sign in ((mo["child"], 1), (mo["reaction"], -1)):
+                total.setdefault(b.name(), [b, np.zeros(3)])[1] += sign * t
+        for b, t in total.values():
+            b.set_external_moment(sconepy.Vec3(*t))
 
     def exo_info(self):
         _, vel = self.exo_angles()
