@@ -1,0 +1,67 @@
+# =============================================================================
+# How the hip exo (URDF) is attached to the human model (Hyfydy .hfd).
+# Used by scripts/exo_build_model.py -> data/exo/<name>/<name>.scone + .hfd
+# Coordinates of exo points are in the URDF link frame (ROS: x forward, y left, z up), metres.
+# =============================================================================
+name: H2190_hipexo
+human_scone: sconegym:data-v1/H2190.scone     # 'sconegym:' = inside the sconegym package; or a path
+urdf: scone_exo/assets/hip_exo.urdf
+
+# where the URDF root link goes on the human (at the human model's zero pose)
+root:
+  link: exo_base
+  body: pelvis
+  origin: hip_midpoint          # midpoint of the hip_r / hip_l joint centres (or [x, y, z] in the pelvis frame)
+  hip_joints: [hip_r, hip_l]
+
+# physical human-exo interfaces = compliant joints (spring-damper bushings).
+#   weld : translation spring + rotation spring (limits 0..0) -> waist belt
+#   ball : translation spring only, rotation free             -> strap/cuff around the thigh
+#   stiffness       [N/m]    translational, damping relative (Hyfydy joint damping)
+#   rot_stiffness   [N.m/rad] weld only
+# The force in each interface is the human-exo interaction force (Joint.reaction_force in sconepy).
+interfaces:
+  - name: exo_belt
+    link: exo_base
+    body: pelvis
+    point: [-0.11, 0.0, 0.03]   # back of the belt, on the sacrum
+    type: weld
+    stiffness: 50000
+    damping: 1
+    rot_stiffness: 1500
+    rot_damping: 5
+  - name: exo_cuff_r
+    link: exo_thigh_r
+    body: femur_r
+    point: [0.065, 0.07, -0.20] # inner face of the cuff, front of the thigh
+    type: ball
+    stiffness: 10000
+    damping: 1
+  - name: exo_cuff_l
+    link: exo_thigh_l
+    body: femur_l
+    point: [0.065, -0.07, -0.20]
+    type: ball
+    stiffness: 10000
+    damping: 1
+
+# URDF revolute joints with effort > 0 are the exo motors (effort = max torque [N.m]); scone_exo/env.py
+# applies their torque as an equal-and-opposite moment pair about the hinge axis.
+# Settings for the passive (effort 0) and actuated URDF revolute joints:
+# Optional rotational_constraint_stiffness / _damping = off-axis stiffness of a bearing. Not set:
+# Hyfydy's default is enough because the motor reaction acts on the exo frame (see scone_exo/env.py),
+# and a stiff bearing on a light body makes the simulation 20-100x slower.
+# Damping values are relative (Hyfydy default damping_mode: 1 = critical).
+passive_joint:
+  limit_stiffness: 50           # N.m/rad outside the URDF limits
+  limit_damping: 1
+  rotational_constraint_stiffness: 1000   # keeps the passive ab/adduction bearing from yawing
+  rotational_constraint_damping: 1        # (assist: hinge vs hip 11 -> 5 deg RMS, speed -12 %)
+actuated_joint:
+  limit_stiffness: 200          # mechanical end stops of the exo
+  limit_damping: 1
+
+# Simulation speed: the smallest exo parts (motor housings 0.0004 kg.m2) make Hyfydy take tiny
+# integration steps (100x slower). Their principal moments of inertia are raised to at least this
+# value [kg.m2]; masses are unchanged. 0.01 -> ~85 % of the speed of the model without exo.
+min_inertia: 0.01
