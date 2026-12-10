@@ -1,0 +1,51 @@
+# March IX ("Izzy", Project MARCH) hip-knee-ankle exo on the H2190 human. Exo points: URDF link frame
+# (x forward, y left, z up), metres. Used by march_exo/build_march_model.py.
+name: H2190_march
+human_scone: sconegym:data-v1/H2190.scone
+source_urdf: ../march/ros2/src/shared/march_description/urdf/march9/march9.urdf
+
+urdf_changes:
+  # leg adjustment to H2190 (hip-knee 0.396, knee-ankle 0.430, ankle-ground 0.057 m; URDF 0.478, 0.474,
+  # 0.105). Only the stretch `between` [top, bottom] is shortened, so the motors keep their shape.
+  resize:
+    UL:    {between: [-0.17, -0.39], shorten: 0.082}
+    LL:    {between: [-0.30, -0.43], shorten: 0.044}
+    ankle: {between: [-0.040, -0.100], shorten: 0.048}   # post behind the heel (shape only)
+    foot:  {between: [0.0, -0.074], shorten: 0.048}    # otherwise the exo sole is 5 cm under the floor
+  passive_joints: [ankle_ie]                  # no motor in the real device
+  limits:
+    knee: {lower: -0.087}                     # 5 deg slack: the human knee goes to 0 deg
+  colors: {hip: [.25, .25, .28], UL: [.85, .85, .85], LL: [.85, .85, .85], ankle: [.25, .25, .28],
+           foot: [.95, .5, .1], backpack: [.1, .3, .6]}
+
+root:
+  link: backpack
+  body: pelvis
+  origin: hip_midpoint
+  hip_joints: [hip_r, hip_l]
+  align_joints: [right_hip_fe, left_hip_fe]   # hip flexion axes through the human hip centres
+
+# standing pose (human joints straight, body leaning forward at the ankles to balance over the feet)
+standing: {ankle_lean_deg: 6.5, pelvis_height: 0.943, lock_stiffness: 20000}   # deg, m, N.m/rad
+
+# human-exo contacts: spring-dampers (weld = also rotational springs, ball = rotation free).
+# Straps act on the human bone axis (human y = 0.0835 m from the mid-plane), not at the lateral bar.
+interfaces:
+  - {name: march_belt, link: backpack, body: pelvis, point: [0.09, 0.0, 0.12], type: weld,
+     stiffness: 50000, damping: 1, rot_stiffness: 1500, rot_damping: 5}
+  # two straps per segment: one alone cannot stop the bar from rotating (force_test.py, knee)
+  - {name: march_thigh_upper_, link: UL, body: femur, both_sides: true, point: [0.0, -0.1815, -0.12], type: ball,
+     stiffness: 10000, damping: 1}
+  - {name: march_thigh_lower_, link: UL, body: femur, both_sides: true, point: [0.0, -0.1815, -0.32], type: ball,
+     stiffness: 10000, damping: 1}
+  - {name: march_shank_upper_, link: LL, body: tibia, both_sides: true, point: [0.0, -0.1045, -0.10], type: ball,
+     stiffness: 10000, damping: 1}
+  - {name: march_shank_lower_, link: LL, body: tibia, both_sides: true, point: [0.0, -0.1045, -0.30], type: ball,
+     stiffness: 10000, damping: 1}
+  - {name: march_foot_, link: foot, body: calcn, both_sides: true, point: [0.144, -0.02, 0.0], type: weld,
+     stiffness: 10000, damping: 1, rot_stiffness: 1000, rot_damping: 1}   # shoe fixed in the exo foot (was 50)
+
+passive_joint: {limit_stiffness: 50, limit_damping: 1, rotational_constraint_stiffness: 1000, rotational_constraint_damping: 1}
+actuated_joint: {limit_stiffness: 200, limit_damping: 1, rotational_constraint_stiffness: 1000, rotational_constraint_damping: 1}
+principal_axes: false      # see link/README.md
+min_inertia: 0.01

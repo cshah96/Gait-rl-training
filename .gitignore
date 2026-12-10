@@ -30,3 +30,6 @@ docs/camargo_walking_stats.txt
 docs/camargo_*.txt
 # subject data (scaled models, references) - rebuild with scripts/mimic_prepare_subject.sh
 data/
+# March IX exo: meshes (from the project-march clone, Git LFS) and generated models
+march_exo/meshes/
+march_exo/model/
