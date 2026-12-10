@@ -26,14 +26,14 @@ root:
   align_joints: [right_hip_fe, left_hip_fe]   # hip flexion axes through the human hip centres
 
 # standing pose (human joints straight, body leaning forward at the ankles to balance over the feet)
-standing: {ankle_lean_deg: 6.5, pelvis_height: 0.943, lock_stiffness: 20000}   # deg, m, N.m/rad
+standing: {ankle_lean_deg: 6.5, pelvis_height: 0.943}   # deg, m
 
 # human-exo contacts: spring-dampers (weld = also rotational springs, ball = rotation free).
 # Straps act on the human bone axis (human y = 0.0835 m from the mid-plane), not at the lateral bar.
 interfaces:
   - {name: march_belt, link: backpack, body: pelvis, point: [0.09, 0.0, 0.12], type: weld,
      stiffness: 50000, damping: 1, rot_stiffness: 1500, rot_damping: 5}
-  # two straps per segment: one alone cannot stop the bar from rotating (force_test.py, knee)
+  # two straps per segment: one alone cannot stop the bar from rotating
   - {name: march_thigh_upper_, link: UL, body: femur, both_sides: true, point: [0.0, -0.1815, -0.12], type: ball,
      stiffness: 10000, damping: 1}
   - {name: march_thigh_lower_, link: UL, body: femur, both_sides: true, point: [0.0, -0.1815, -0.32], type: ball,

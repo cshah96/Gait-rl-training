@@ -8,7 +8,7 @@ repo); nothing in the clone is changed. Settings: march_exo/march_config.yaml. S
   2. shorten thigh, shank and foot so that the exo joints sit at the human joints (leg adjustment)
   3. mirror / reduce the meshes to .obj
   4. scripts/exo_build_model.py: URDF -> Hyfydy, attach with spring-damper joints, check
-  5. standing start pose, and <name>_standing: the same model with the human joints locked
+  5. standing start pose
 """
 import argparse
 import os
@@ -129,9 +129,7 @@ def main():
 
 
 def standing(out, name, st):
-    """Standing start pose (straight, leaning forward at the ankles so the centre of mass is above the
-    feet) for the model, and a copy with every human joint locked in that pose (nothing holds it up
-    but its own feet on the ground; the exo is free to move on its straps)."""
+    """Standing start pose: straight, leaning forward at the ankles (centre of mass above the feet)."""
     lean = st["ankle_lean_deg"]
     open(os.path.join(out, "InitStateStanding.zml"), "w").write(
         "values {\n\tpelvis_tilt = %.6f\n\tpelvis_tx = 0\n\tpelvis_ty = %.4f\n" % (-np.radians(lean), st["pelvis_height"])
@@ -139,15 +137,6 @@ def standing(out, name, st):
     scone = os.path.join(out, name + ".scone")
     txt = re.sub(r"(state_init_file\s*=\s*)\S+", r"\g<1>InitStateStanding.zml", open(scone).read())
     open(scone, "w").write(txt)
-    hfd = open(os.path.join(out, name + ".hfd")).read()
-    for j in ["lumbar_joint"] + [f"{k}_{s}" for k in ("hip", "knee", "ankle") for s in "rl"]:
-        z = lean if j.startswith("ankle") else 0
-        lock = (f"limits {{ x = 0..0 y = 0..0 z = {z}..{z} }}\n\t\t\tlimit_stiffness = {st['lock_stiffness']}"
-                "\n\t\t\tlimit_damping = 1")
-        hfd, n = re.subn(rf"(\bname = {j}\n(?:(?!\}}\n\t\t?\}}).)*?)limits {{[^}}]*}}", lambda m: m.group(1) + lock, hfd, count=1, flags=re.S)
-        assert n == 1, j
-    open(os.path.join(out, name + "_standing.hfd"), "w").write(hfd)
-    open(os.path.join(out, name + "_standing.scone"), "w").write(txt.replace(name + ".hfd", name + "_standing.hfd"))
 
 
 if __name__ == "__main__":
