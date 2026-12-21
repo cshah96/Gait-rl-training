@@ -61,6 +61,7 @@ DEFAULT_MIMIC_ARGS = dict(
     k_pos=2.0, k_vel=0.05, k_root=500.0, k_ee=80.0, k_torque=2.0, k_grf=5.0, k_cop=500.0,
     # kinetics options (see module docstring)
     torque_mode="sum", grf_mode="sum", tau_lowpass_hz=0.0,
+    torque_exclude=(),              # DoF names left out of the torque term (e.g. the exo-assisted hips)
     cop_min_force=0.1,              # body weights: below this a foot does not count as loaded
     # per-DoF weight inside the pose / velocity terms; subtalar is often outside the model range
     subtalar_weight=0.2,
@@ -141,10 +142,7 @@ class SconeMimicGym(GaitGym):
         model_dofs = [d.name() for d in self.model.dofs()]
         if model_dofs != self.ref.dof_names:
             raise ValueError(f"reference DoFs {self.ref.dof_names} != model DoFs {model_dofs}")
-        self.dofs = list(self.model.dofs())
-        self.bodies = {b.name(): b for b in self.model.bodies()}
-        self.pelvis = self.bodies["pelvis"]
-        self.ee_bodies = [self.bodies[n] for n in self.ref.ee_names]
+        self._bind_model()
         self.i_root = [model_dofs.index(n) for n in ("pelvis_tx", "pelvis_ty", "pelvis_tz")]
         self.i_xz = [model_dofs.index(n) for n in ("pelvis_tx", "pelvis_tz")]
         self.root_offset = np.zeros(len(model_dofs))      # reference q - root_offset = target q
@@ -152,8 +150,6 @@ class SconeMimicGym(GaitGym):
         self.i_torque = [i for i, n in enumerate(model_dofs) if n.rsplit("_", 1)[0] in TORQUE_DOFS]
         self.track_w = np.array([self.subtalar_weight if model_dofs[i].startswith("subtalar") else 1.0
                                  for i in self.i_track])
-        legs = {lg.name(): lg for lg in self.model.legs()}
-        self.feet_legs = [legs[n] for n in sorted(legs, key=lambda n: 0 if n.endswith("r") else 1)]
         assert self.ref.ee_names[:2] == ["calcn_r", "calcn_l"]
         self.weight = self.mass * 9.81
         self.ref_start = 0
@@ -162,6 +158,15 @@ class SconeMimicGym(GaitGym):
         self._setup_action_observation_spaces()   # observation size includes the reference part
 
     # ------------------------------------------------------------------ helpers
+    def _bind_model(self):
+        """Look up DoFs, bodies and legs in self.model (again after a model reload, scone_exo)."""
+        self.dofs = list(self.model.dofs())
+        self.bodies = {b.name(): b for b in self.model.bodies()}
+        self.pelvis = self.bodies["pelvis"]
+        self.ee_bodies = [self.bodies[n] for n in self.ref.ee_names]
+        legs = {lg.name(): lg for lg in self.model.legs()}
+        self.feet_legs = [legs[n] for n in sorted(legs, key=lambda n: 0 if n.endswith("r") else 1)]
+
     def apply_args(self):
         self._max_episode_steps = int(self.max_episode_steps)
 
@@ -246,6 +251,9 @@ class SconeMimicGym(GaitGym):
 
         tau = self._joint_moments()
         e_tau_j = ((tau - R.tau[i, self.i_torque]) / self.mass) ** 2
+        if self.torque_exclude:
+            keep = [k for k, j in enumerate(self.i_torque) if self.dofs[j].name() not in self.torque_exclude]
+            e_tau_j = e_tau_j[keep]
         if self.torque_mode == "per_joint":
             s_torque = np.mean(np.exp(-self.k_torque * e_tau_j))
         else:

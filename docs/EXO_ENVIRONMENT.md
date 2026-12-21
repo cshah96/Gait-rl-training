@@ -288,6 +288,57 @@ output, exo command 0, exo std 0.1; obs = 611 imitation + 8 exo values), plain M
 lr_actor 1.5e-5, w_effort 1.0, trained 80M -> 130M. Since w_effort went 0.05 -> 1.0 the muscles reduce
 effort on their own; the exo's contribution is effort(joint) - effort(ctrl).
 
+### 7.2 Hip-moment reward and domain randomisation (2026-12-16, not trained yet)
+
+**Result of 7.1:** both runs reached 130M. Effort (mean activation^2, 120-130M test episodes) 0.204 exo on vs
+0.205 exo off: no benefit. In a 12-episode check of the final policies the squared muscle hip moment was
+*higher* with the exo (0.19 vs 0.13 (N.m/kg)^2), and the left motor command was above 90 % of the limit
+in 91 % of the steps, unrelated to the measured hip moment (r = -0.02). One seed.
+
+**Torque limit bug (fixed):** deprl's wrapper does not forward `apply_args()`, so `exo_max_torque: 8.0` was
+ignored and the exo-powered runs before 2026-12-16 used the URDF's **12 N.m**. `reset()` now applies it. To evaluate
+an old checkpoint as trained: `mimic_evaluate.py --exo-max-torque 12`.
+
+**Learning-rate bug (fixed):** resuming loads the old optimiser, whose stored rate replaced the config's. The
+7.1 runs therefore used stage 1's `lr_actor` 3.53e-5, not 1.5e-5. `deprl_train.py` now keeps the config's.
+
+**Stage 2 as in Park et al. 2026 (Kang lab):**
+
+| | Park et al. | `stage2hipdr` / `stage2hipdrctrl` |
+|---|---|---|
+| Controller | one policy for muscles + exo | same |
+| Learning rate | restarts at half of stage 1, linear to 0 | same rule (`ScheduledMPO`) |
+| Length | 5e7 steps | same |
+| Control | matched run, exo torque zero | same |
+| Torque limit / low-pass | 12 N.m at 74.5 kg / 0.1 s | 8.9 N.m at 55.3 kg / 0.1 s |
+| Algorithm | SAC | MPO (as stage 1) |
+| Muscle actions | synergies | 90 separate muscles |
+| Reward | speed, effort, joint limits, knee load | AB07 imitation, effort, hip moment |
+| Randomised | speed and slope | exo, muscle and ground parameters (below) |
+
+**Hip-moment reward** (`w_bio_hip`): `bio_hip = -w * mean over both hips of (muscle hip-flexion moment / person
+mass)^2`. The kinetic term still compares muscles + exo with AB07's net moment, so the exo has to supply the
+part the muscles give up.
+
+**Domain randomisation** (`dr_enable`, `scone_exo/randomize.py`), new values every episode:
+
+| Parameter | Range |
+|---|---|
+| exo mass and inertia | x 0.8-1.2 |
+| belt and cuff stiffness | x 0.5-1.5 |
+| muscle strength | x 0.85-1.15 |
+| ground friction | x 0.7-1.1 |
+| delivered / commanded torque, per motor | 0.9-1.1 |
+| command delay | 0-25 ms |
+| torque low-pass time constant | x 0.6-1.6 |
+| encoder bias / noise, velocity noise | +-0.03 rad / 0.01 rad, 0.1 rad/s |
+
+The ranges are estimates. Walking speed and slope (what Park et al. 2026 randomise) are not included: the
+AB07 reference is level walking at 1.2 m/s, so they need more reference data. Test episodes during training,
+`mimic_evaluate.py` (unless `--randomize`) and Studio playback use the nominal model.
+
+Train: `RUNS="hipdr hipdrctrl" ./scripts/train_mimic_exo_joint.sh` (exo on + motors-off control, 80M -> 130M).
+
 ## Next steps
 
 1. Evaluation script for exo checkpoints (exo on vs off, activation per muscle, torque profiles vs gait phase).

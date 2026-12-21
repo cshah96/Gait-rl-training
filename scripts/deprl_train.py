@@ -142,6 +142,30 @@ def tolerate_missing_buffer():
     Agent.load_buffer = load_buffer
 
 
+def keep_config_learning_rates():
+    """Optimiser files store their learning rate, so resuming (or warm-starting from another run) used to
+    replace the config's lr_actor / lr_critic / lr_dual by the old run's. Keep the config's values."""
+    from deprl.vendor.tonic.torch.agents.agent import Agent
+
+    original = Agent.load_optimizer
+
+    def optimizers(agent):
+        a, c = getattr(agent, "actor_updater", None), getattr(agent, "critic_updater", None)
+        found = [getattr(a, n, None) for n in ("optimizer", "actor_optimizer", "dual_optimizer")]
+        return [o for o in found + [getattr(c, "optimizer", None)] if hasattr(o, "param_groups")]
+
+    def load_optimizer(self, path):
+        rates = [[g["lr"] for g in o.param_groups] for o in optimizers(self)]
+        original(self, path)
+        for o, lrs in zip(optimizers(self), rates):
+            for g, lr in zip(o.param_groups, lrs):
+                if g["lr"] != lr:
+                    print(f" learning rate: config value {lr:g} kept (checkpoint had {g['lr']:g})", flush=True)
+                g["lr"] = lr
+
+    Agent.load_optimizer = load_optimizer
+
+
 def main():
     args = parse_args()
     with open(args.config) as f:
@@ -194,6 +218,7 @@ def main():
         install_time_limit(args.minutes)
     trust_own_checkpoints()
     tolerate_missing_buffer()
+    keep_config_learning_rates()
     if args.no_buffer:
         disable_buffer_saving()
     from deprl import main as deprl_main

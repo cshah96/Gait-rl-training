@@ -72,6 +72,10 @@ def main():
     ap.add_argument("-n", "--num-episodes", type=int, default=5)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--no-sto", action="store_true")
+    ap.add_argument("--randomize", action="store_true",
+                    help="keep the config's domain randomisation on (default: nominal model; implies --no-sto)")
+    ap.add_argument("--exo-max-torque", type=float,
+                    help="override the exo torque limit [N.m]; use 12 for runs trained before 2026-12-16")
     a = ap.parse_args()
 
     ckpt = newest_checkpoint(a)
@@ -79,6 +83,11 @@ def main():
     env, agent, run_dir = build(ckpt)
     u = env.unwrapped
     u.init_pos_noise = u.init_vel_noise = 0.0
+    if hasattr(u, "dr_enable"):
+        u.dr_enable = u.dr_enable and a.randomize
+        a.no_sto = a.no_sto or u.dr_enable
+    if a.exo_max_torque:
+        u.exo_max_torque = a.exo_max_torque
     out = os.path.join(run_dir, f"mimic_eval_step_{step}")
     os.makedirs(out, exist_ok=True)
     rel = os.path.relpath(out, u.results_dir) if out.startswith(os.path.realpath(u.results_dir)) else None
@@ -102,7 +111,7 @@ def main():
         if not a.no_sto:
             u.store_next = True
         obs = env.reset()
-        rec = {k: [] for k in ("q", "q_ref", "tau", "tau_ref", "grf", "grf_ref", "cop_err", "terms", "x")}
+        rec = {k: [] for k in ("q", "q_ref", "tau", "tau_ref", "grf", "grf_ref", "cop_err", "terms", "x", "act2", "bio_hip", "exo_tau", "t", "hip_muscle", "hip_ref")}
         done, R = False, 0.0
         while not done:
             act = agent.test_step(obs, muscle_states=env.muscle_states, steps=1e6)
@@ -113,10 +122,26 @@ def main():
             e = u.tracking_errors()
             for k in ("q", "q_ref", "tau", "tau_ref", "grf", "grf_ref", "cop_err"):
                 rec[k].append(e[k])
+            rec["act2"].append(np.mean(u.model.muscle_activation_array() ** 2))
+            if hasattr(u, "bio_hip_moment"):
+                rec["bio_hip"].append(u.bio_hip_moment())
+                rec["exo_tau"].append(u.delivered_torque())
+                rec["t"].append(u.model.time())
+                rec["hip_muscle"].append(u.bio_hip_moment() * u.ref.mass)                       # N.m, muscles only
+                rec["hip_ref"].append(u.ref.tau[e["i"], np.array(u.i_torque)[u.i_hip_flex]])    # N.m
             rec["terms"].append(dict(u.rwd_dict))
             rec["x"].append(u.model.com_pos().x)
         if not a.no_sto:
             env.write_now()
+            if len(rec["t"]):   # exo runs: exo torque + muscle/measured hip moments as channels for SCONE Studio
+                from exo_annotate_sto import annotate
+                sto = max(glob.glob(os.path.join(out, "*.sto")), key=os.path.getmtime)
+                t, mus, ref = (np.array(rec[k]) for k in ("t", "hip_muscle", "hip_ref"))
+                extra = {}
+                for k, sd in enumerate("rl"):
+                    extra[f"hip_flexion_{sd}.muscle_moment"] = (t, mus[:, k])
+                    extra[f"hip_flexion_{sd}.measured_moment"] = (t, ref[:, k])
+                annotate(sto, u.exo_meta, max_torque=float(u._exo_max()[0]), extra=extra)
         rec = {k: (np.array(v) if k != "terms" else v) for k, v in rec.items()}
         rec["return"], rec["steps"] = R, len(rec["x"])
         rec["fell"] = rec["steps"] < u.max_episode_steps and u.model.com_pos().y < u.min_com_height + 0.05
@@ -137,6 +162,15 @@ def main():
     lines.append("mean reward terms per step: " + ", ".join(f"{k} {v:.3f}" for k, v in terms.items()))
     lines.append("as % of each term's maximum: " + ", ".join(
         f"{k} {100 * v / getattr(u, 'w_' + k):.0f}%" for k, v in terms.items() if v >= 0 and getattr(u, "w_" + k, 0) > 0))
+    lines.append(f"muscle effort: mean activation^2 {np.mean(np.concatenate([e['act2'] for e in episodes])):.4f}")
+    if len(episodes[0]["bio_hip"]):
+        bio, exo = (np.concatenate([e[k] for e in episodes]) for k in ("bio_hip", "exo_tau"))
+        lines.append("biological (muscle) hip flexion moment r/l: RMS "
+                     + " / ".join(f"{v:.3f}" for v in np.sqrt(np.mean(bio ** 2, axis=0))) + " N.m/kg, peak "
+                     + " / ".join(f"{v:.2f}" for v in np.abs(bio).max(axis=0)))
+        lines.append(f"exo torque r/l: limit {u.motors[0]['max']:.0f} N.m, RMS "
+                     + " / ".join(f"{v:.2f}" for v in np.sqrt(np.mean(exo ** 2, axis=0))) + " N.m, peak "
+                     + " / ".join(f"{v:.1f}" for v in np.abs(exo).max(axis=0)))
     cat = {k: np.concatenate([e[k] for e in episodes]) for k in ("q", "q_ref", "tau", "tau_ref", "grf", "grf_ref", "cop_err")}
     lines.append(f"\n{'joint angle':<20}{'RMSE deg':>9}{'r':>7}")
     for j, n in enumerate(dof_names):

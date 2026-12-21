@@ -33,6 +33,8 @@ import gym
 from sconegym.gaitgym import GaitGym
 from sconetools import sconepy
 
+from scone_exo import randomize
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_MODEL = os.path.join(ROOT, "data", "exo", "H2190_hipexo", "H2190_hipexo.scone")
 
@@ -62,6 +64,21 @@ class SconeExoGym(GaitGym):
         m = self.model
         self.n_muscles = len(m.muscles())
         self.exo_bodies = set(self.exo_meta["exo_bodies"])
+        self._bind_exo()
+        self.body_weight = self.mass * 9.81
+        self.n_exo = len(self.motors)
+        self.dr = randomize.nominal(self.n_exo, self.exo_lpf_tau)     # this episode's parameters
+        self.exo_cmd = np.zeros(self.n_exo)      # normalised command -1..1
+        self.exo_tau = np.zeros(self.n_exo)      # filtered torque [N.m]
+        self.ext_cmd = np.zeros(self.n_exo)      # for exo_mode == "external"
+        self.prev_exo_cmd = np.zeros(self.n_exo)
+        self._exo_ready = True
+        self.n_human_obs = len(self._get_obs_3d())
+        self._setup_action_observation_spaces()
+
+    def _bind_exo(self):
+        """Look up the exo's joints and bodies in self.model (again after a model reload)."""
+        m = self.model
         self.motors = []
         for mo in self.exo_meta["motors"]:
             self.motors.append(dict(name=mo["joint"], joint=m.find_joint(mo["joint"]),
@@ -74,15 +91,6 @@ class SconeExoGym(GaitGym):
         self.interfaces = [m.find_joint(n) for n in self.exo_meta["interfaces"]]
         self.human_joints = [j for j in m.joints() if j.body().name() not in self.exo_bodies
                              and j.name() not in self.exo_meta["interfaces"]]
-        self.body_weight = self.mass * 9.81
-        self.n_exo = len(self.motors)
-        self.exo_cmd = np.zeros(self.n_exo)      # normalised command -1..1
-        self.exo_tau = np.zeros(self.n_exo)      # filtered torque [N.m]
-        self.ext_cmd = np.zeros(self.n_exo)      # for exo_mode == "external"
-        self.prev_exo_cmd = np.zeros(self.n_exo)
-        self._exo_ready = True
-        self.n_human_obs = len(self._get_obs_3d())
-        self._setup_action_observation_spaces()
 
     # ------------------------------------------------------------------ spaces
     def _setup_action_observation_spaces(self):
@@ -118,15 +126,24 @@ class SconeExoGym(GaitGym):
         """Normalised exo command (-1..1 per motor) for exo_mode == 'external'."""
         self.ext_cmd = np.clip(np.asarray(u, float), -1, 1)
 
+    def delivered_torque(self):
+        """Torque on the person [N.m]: the filtered command (exo_tau, what the device knows) x motor gain."""
+        return self.exo_tau * self.dr["torque_gain"]
+
     def _apply_exo(self, cmd):
         self.prev_exo_cmd = self.exo_cmd.copy()
         self.exo_cmd = np.asarray(cmd, float)
+        # a delay of d seconds (d <= one control step) holds the previous command for the first d seconds
+        # of the step; applied as the step average
+        late = min(1.0, self.dr["torque_delay"] / self.step_size)
+        cmd = (1.0 - late) * self.exo_cmd + late * self.prev_exo_cmd
         target = cmd * np.array([mo["max"] for mo in self.motors])
-        alpha = 1.0 - np.exp(-self.step_size / self.exo_lpf_tau) if self.exo_lpf_tau > 0 else 1.0
+        tau_f = self.dr["lpf_tau"]
+        alpha = 1.0 - np.exp(-self.step_size / tau_f) if tau_f > 0 else 1.0
         self.exo_tau = self.exo_tau + alpha * (target - self.exo_tau)
         # rotor = exo thigh, stator reaction on the exo frame; both motors share the frame, so sum
         reaction = {}
-        for mo, tau in zip(self.motors, self.exo_tau):
+        for mo, tau in zip(self.motors, self.delivered_torque()):
             t = tau * self._axis_world(mo)
             mo["child"].set_external_moment(sconepy.Vec3(*t))
             reaction[mo["reaction"].name()] = reaction.get(mo["reaction"].name(), 0) - t
@@ -136,7 +153,7 @@ class SconeExoGym(GaitGym):
     def exo_info(self):
         _, vel = self.exo_angles()
         f = self.interface_forces()
-        return dict(exo_torque=self.exo_tau.copy(), exo_power=self.exo_tau * vel,
+        return dict(exo_torque=self.delivered_torque(), exo_power=self.delivered_torque() * vel,
                     interface_force=np.linalg.norm(f, axis=1), interface_names=list(self.exo_meta["interfaces"]))
 
     # ------------------------------------------------------------------ gym API
@@ -179,6 +196,8 @@ class SconeExoGym(GaitGym):
         self.prev_exo_cmd = np.zeros(self.n_exo)
         self.exo_tau = np.zeros(self.n_exo)
         self.ext_cmd = np.zeros(self.n_exo)
+        if self._exo_ready:
+            self.dr = randomize.nominal(self.n_exo, self.exo_lpf_tau)   # env_args may have changed the filter
         out = super().reset(*args, **kwargs)
         if self._exo_ready:
             for mo in self.motors:

@@ -7,6 +7,7 @@
 #
 #   ./scripts/train_mimic_exo_joint.sh            # detached; logs/mimic_exo_joint.log, logs/mimic_exo_ctrl.log
 #   RUNS=joint ./scripts/train_mimic_exo_joint.sh # only one of them (joint | ctrl)
+#   RUNS="hipdr hipdrctrl" ./scripts/train_mimic_exo_joint.sh   # + hip-moment reward + domain randomisation (docs 7.2)
 #   stop: kill the PIDs printed at start (or listed in logs/mimic_exo_joint_pids.txt); resumable
 set -euo pipefail
 cd "$(dirname "$0")/.."
